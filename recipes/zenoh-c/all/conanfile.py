@@ -4,7 +4,7 @@ from conan import ConanFile
 from conan.errors import ConanInvalidConfiguration
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
 from conan.tools.env import Environment
-from conan.tools.files import copy, get, rm, rmdir, save
+from conan.tools.files import copy, get, rm, rmdir
 from conan.tools.microsoft import is_msvc, is_msvc_static_runtime
 
 required_conan_version = ">=2.2"
@@ -15,23 +15,6 @@ RUST_ARCHS = {
     "Windows": {"x86_64": "x86_64", "x86": "i686", "armv8": "aarch64"},
     "Linux": {"x86_64": "x86_64", "armv8": "aarch64"},
 }
-
-# Cargo reads this from CARGO_HOME, so the nested opaque types build started by build.rs sees it too.
-CARGO_VENDOR_CONFIG = """\
-[source.crates-io]
-replace-with = "vendored-sources"
-
-[source."git+https://github.com/eclipse-zenoh/zenoh.git?branch=release/{version}"]
-git = "https://github.com/eclipse-zenoh/zenoh.git"
-branch = "release/{version}"
-replace-with = "vendored-sources"
-
-[source.vendored-sources]
-directory = "{vendor_dir}"
-
-[net]
-offline = true
-"""
 
 
 class ZenohCConan(ConanFile):
@@ -81,9 +64,7 @@ class ZenohCConan(ConanFile):
         self.tool_requires(f"rust-toolchain/{RUST_TOOLCHAIN_VERSION}")
 
     def source(self):
-        sources = self.conan_data["sources"][self.version]
-        get(self, **sources["source"], strip_root=True)
-        get(self, **sources["cargo-vendor"])
+        get(self, **self.conan_data["sources"][self.version], strip_root=True)
 
     def generate(self):
         tc = CMakeToolchain(self)
@@ -91,13 +72,9 @@ class ZenohCConan(ConanFile):
         tc.cache_variables["ZENOHC_CARGO_FLAGS"] = "--locked"
         tc.generate()
 
-        cargo_home = os.path.join(self.build_folder, "cargo-home")
-        vendor_dir = os.path.join(self.source_folder, "vendor").replace("\\", "/")
-        save(self, os.path.join(cargo_home, "config.toml"),
-             CARGO_VENDOR_CONFIG.format(version=self.version, vendor_dir=vendor_dir))
-
         env = Environment()
-        env.define_path("CARGO_HOME", cargo_home)
+        # Keeps the crate cache inside the build folder instead of the user's home.
+        env.define_path("CARGO_HOME", os.path.join(self.build_folder, "cargo-home"))
         # Makes CMake and build.rs call cargo as is, without the "+toolchain" argument they add for rustup.
         env.define("CARGO_COMMAND", "cargo")
         target_env_prefix = f"CARGO_TARGET_{self._rust_target.upper().replace('-', '_')}"
@@ -120,6 +97,10 @@ class ZenohCConan(ConanFile):
         env.vars(self).save_script("zenohc_cargo_env")
 
     def build(self):
+        # build.rs builds the opaque types crate with "cargo build --offline", so its locked crates must be in the
+        # cache before the main build starts.
+        opaque_types_manifest = os.path.join(self.source_folder, "build-resources", "opaque-types", "Cargo.toml")
+        self.run(f'cargo fetch --locked --manifest-path "{opaque_types_manifest}"')
         cmake = CMake(self)
         cmake.configure()
         cmake.build()

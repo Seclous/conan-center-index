@@ -1,4 +1,4 @@
 sources:
   "1.10.2":
-    url: "https://artifactory.invisibleshare.com/artifactory/generic-local/zenoh-cpp/1.10.2/zenoh-cpp-1.10.2.tar.gz"
+    url: "https://github.com/eclipse-zenoh/zenoh-cpp/archive/refs/tags/1.10.2.tar.gz"
     sha256: "db7e3993cd398391adb254bfcb91ce8909157f52b6fb2d7eb47ce4e9710273a6"
