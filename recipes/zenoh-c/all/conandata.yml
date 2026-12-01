@@ -1,0 +1,10 @@
+sources:
+  "1.10.2":
+    source:
+      url: "https://artifactory.invisibleshare.com/artifactory/generic-local/zenoh-c/1.10.2/zenoh-c-1.10.2.tar.gz"
+      sha256: "766bd6220749c6743bf3715af74afdf5ae129525fac9b3a372b74070fe1704d4"
+    # Output of "cargo vendor --locked --versioned-dirs -s build-resources/opaque-types/Cargo.toml vendor"
+    # run in the source tree above, so the build needs no access to crates.io or GitHub.
+    cargo-vendor:
+      url: "https://artifactory.invisibleshare.com/artifactory/generic-local/zenoh-c/1.10.2/zenoh-c-1.10.2-cargo-vendor.tar.gz"
+      sha256: "4e7935e871aad06c0f843cef471bd18f290e61e6308e9055681b2f2e5741684c"
